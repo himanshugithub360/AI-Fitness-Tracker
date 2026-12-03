@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, Dumbbell, House, User, Utensils, type LucideIcon } from "lucide-react";
+import { Activity, Dumbbell, House, Sparkles, User, Utensils, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type NavItem = { href: string; label: string; icon: LucideIcon };
@@ -12,6 +12,7 @@ const ITEMS: NavItem[] = [
   { href: "/app", label: "Today", icon: House },
   { href: "/app/food", label: "Food", icon: Utensils },
   { href: "/app/activity", label: "Activity", icon: Dumbbell },
+  { href: "/app/coach", label: "Coach", icon: Sparkles },
   { href: "/app/body", label: "Body", icon: Activity },
   { href: "/app/profile", label: "Profile", icon: User },
 ];

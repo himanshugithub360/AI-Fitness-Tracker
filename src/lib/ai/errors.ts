@@ -2,11 +2,18 @@ import type { Attempt } from "./types";
 
 export class AiRateLimitError extends Error {
   readonly limit: number;
+  /** Set when a single feature's limit was reached rather than the overall one. */
+  readonly task?: string;
 
-  constructor(limit: number) {
-    super(`Daily AI limit of ${limit} requests reached. Try again tomorrow.`);
+  constructor(limit: number, task?: string) {
+    super(
+      task
+        ? `Daily limit of ${limit} ${task} requests reached. Try again tomorrow.`
+        : `Daily AI limit of ${limit} requests reached. Try again tomorrow.`,
+    );
     this.name = "AiRateLimitError";
     this.limit = limit;
+    this.task = task;
   }
 }
 

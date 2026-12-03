@@ -7,6 +7,7 @@ import type { FormState } from "@/lib/auth/form-state";
 import { safeTimezone } from "@/lib/dates/tz";
 import { loggedAtFor } from "@/lib/food/meals";
 import { foodDeleteSchema, foodEntrySchema, foodUpdateSchema } from "@/lib/food/schema";
+import { saveItemsSchema } from "@/lib/food-review/review";
 import { createClient } from "@/lib/supabase/server";
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
@@ -62,6 +63,48 @@ export async function addFood(_prev: FormState, formData: FormData): Promise<For
 
   refresh();
   return { message: "saved" };
+}
+
+export type SaveItemsResult = { ok: true; count: number } | { ok: false; error: string };
+
+/**
+ * Saves several reviewed foods at once, from a photo, voice or barcode. They share the
+ * meal and the time, and keep where they came from and how sure the AI was.
+ */
+export async function addFoodItems(input: unknown): Promise<SaveItemsResult> {
+  const user = await requireUser();
+
+  const parsed = saveItemsSchema.safeParse(input);
+  if (!parsed.success) {
+    const first = parsed.error.issues[0]?.message;
+    return { ok: false, error: first ?? "Check the items and try again." };
+  }
+  const d = parsed.data;
+
+  const timezone = await timezoneOf(user.id);
+  const loggedAt = loggedAtFor(d.day, d.meal, timezone).toISOString();
+  const supabase = await createClient();
+  const { error } = await supabase.from("food_logs").insert(
+    d.items.map((item) => ({
+      user_id: user.id,
+      logged_at: loggedAt,
+      meal_type: d.meal,
+      name: item.name,
+      calories: round1(item.calories),
+      protein_g: round1(item.proteinG),
+      carbs_g: round1(item.carbsG),
+      fat_g: round1(item.fatG),
+      source: d.source,
+      confidence: item.confidence === null ? null : Math.round(item.confidence * 100) / 100,
+    })),
+  );
+  if (error) {
+    console.error("[food] add items failed:", error.message);
+    return { ok: false, error: "We could not save those. Please try again." };
+  }
+
+  refresh();
+  return { ok: true, count: d.items.length };
 }
 
 /** Changes an existing entry. Moving it to another meal moves its time too. */
