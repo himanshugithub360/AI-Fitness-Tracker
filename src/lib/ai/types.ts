@@ -45,6 +45,7 @@ export type UsageRow = ModelRef & {
 
 /** Where AI calls are counted and logged. The real one is backed by Supabase. */
 export interface UsageStore {
-  countSuccessesSince(userId: string, since: Date): Promise<number>;
+  /** Successful calls since a time, for every task or for one task only. */
+  countSuccessesSince(userId: string, since: Date, task?: string): Promise<number>;
   record(row: UsageRow): Promise<void>;
 }

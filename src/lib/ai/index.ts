@@ -20,6 +20,9 @@ export function getGateway(): Gateway {
     resolveModel: createModelResolver(),
     usage: createSupabaseUsageStore(),
     dailyLimit: Number(process.env.AI_DAILY_LIMIT) || 100,
+    taskLimits: {
+      "food-vision": Number(process.env.AI_DAILY_PHOTO_LIMIT) || 20,
+    },
   });
   return instance;
 }

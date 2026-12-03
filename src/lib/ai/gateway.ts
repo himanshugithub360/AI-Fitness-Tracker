@@ -21,6 +21,8 @@ export type GatewayDeps = {
   routes?: Record<AiTask, ModelRef[]>;
   /** Successful calls allowed per user in any rolling 24 hours. */
   dailyLimit?: number;
+  /** Tighter rolling 24-hour limits for single tasks, such as photo scans. */
+  taskLimits?: Partial<Record<AiTask, number>>;
   /**
    * When the usage table cannot be read: true lets the call through (handy in
    * development), false blocks it (safer in production, where it protects cost).
@@ -82,16 +84,27 @@ export function createGateway(deps: GatewayDeps) {
     }
   }
 
-  async function enforceLimit(userId: string) {
+  async function enforceLimit(userId: string, task: AiTask) {
+    const since = new Date(now() - DAY_MS);
+    const taskLimit = deps.taskLimits?.[task];
     let used = 0;
+    let usedByTask = 0;
     try {
-      used = await deps.usage.countSuccessesSince(userId, new Date(now() - DAY_MS));
+      [used, usedByTask] = await Promise.all([
+        deps.usage.countSuccessesSince(userId, since),
+        taskLimit === undefined
+          ? Promise.resolve(0)
+          : deps.usage.countSuccessesSince(userId, since, task),
+      ]);
     } catch (error) {
       if (!failOpen) throw error;
       console.warn("[ai] usage count unavailable, allowing the call:", errorMessage(error));
       return;
     }
     if (used >= dailyLimit) throw new AiRateLimitError(dailyLimit);
+    if (taskLimit !== undefined && usedByTask >= taskLimit) {
+      throw new AiRateLimitError(taskLimit, task);
+    }
   }
 
   /** Tries each model on the route until one answers. */
@@ -99,7 +112,7 @@ export function createGateway(deps: GatewayDeps) {
     options: AiCallOptions,
     call: (model: LanguageModel, timeoutMs: number) => Promise<{ value: T; usage: TokenUsage }>,
   ): Promise<AiResult<T>> {
-    await enforceLimit(options.userId);
+    await enforceLimit(options.userId, options.task);
 
     const route = options.route ?? routes[options.task];
     const timeoutMs = options.timeoutMs ?? defaultTimeoutMs;

@@ -5,13 +5,15 @@ import type { UsageRow, UsageStore } from "./types";
 /** Counts and logs AI calls in the ai_usage table, using the service role. */
 export function createSupabaseUsageStore(): UsageStore {
   return {
-    async countSuccessesSince(userId, since) {
-      const { count, error } = await createAdminClient()
+    async countSuccessesSince(userId, since, task) {
+      let query = createAdminClient()
         .from("ai_usage")
         .select("id", { count: "exact", head: true })
         .eq("user_id", userId)
         .eq("success", true)
         .gte("created_at", since.toISOString());
+      if (task) query = query.eq("task", task);
+      const { count, error } = await query;
       if (error) throw new Error(error.message);
       return count ?? 0;
     },
