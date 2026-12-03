@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { DaySummary, type DayTargets } from "@/components/food/day-summary";
 import { DaySwitcher } from "@/components/food/day-switcher";
 import type { RecentFood } from "@/components/food/food-form";
-import { FoodSnap } from "@/components/food/food-snap";
+import { AiLog } from "@/components/food/ai-log";
 import { MealSection } from "@/components/food/meal-section";
 import { requireUser } from "@/lib/auth/session";
 import { dayRange, isValidDay, safeTimezone, todayIn } from "@/lib/dates/tz";
@@ -103,7 +103,7 @@ async function FoodContent({
         <DaySwitcher day={day} today={today} />
       </div>
 
-      <FoodSnap />
+      <AiLog day={day} today={today} />
 
       <DaySummary totals={totals} targets={targets} />
 
