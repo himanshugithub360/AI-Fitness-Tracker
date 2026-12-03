@@ -177,6 +177,59 @@ async function run() {
     .insert({ user_id: a.id, task: "forged", provider: "gemini", model: "x" });
   check("a user cannot write AI usage rows", Boolean(aWritesUsage.error), aWritesUsage.error?.code);
 
+  // Daily metrics (water, weight, sleep, mood) follow the same rule. They live in a table
+  // that needs its own SQL file, so these checks are skipped until it has been run.
+  const metricsProbe = await admin.from("daily_metrics").select("id").limit(1);
+  if (metricsProbe.error) {
+    console.log(
+      "SKIP  daily_metrics checks (run supabase/migrations/20261108000200_daily_metrics.sql first)",
+    );
+  } else {
+    const aMetric = await a.client
+      .from("daily_metrics")
+      .insert({ user_id: a.id, day: "2026-11-08", weight_kg: 76.4, water_ml: 500 })
+      .select()
+      .single();
+    check(
+      "user A can log daily metrics",
+      !aMetric.error && Boolean(aMetric.data),
+      aMetric.error?.message,
+    );
+
+    const bMetrics = await b.client.from("daily_metrics").select("id");
+    check("user B sees no daily metrics", !bMetrics.error && bMetrics.data.length === 0);
+
+    const bPlant = await b.client
+      .from("daily_metrics")
+      .insert({ user_id: a.id, day: "2026-11-09", water_ml: 1 });
+    check("user B cannot add metrics for user A", Boolean(bPlant.error), bPlant.error?.code);
+
+    const bEdit = await b.client
+      .from("daily_metrics")
+      .update({ water_ml: 9999 })
+      .eq("id", aMetric.data?.id)
+      .select();
+    check("user B cannot edit A's metrics", !bEdit.error && bEdit.data.length === 0);
+
+    const dup = await a.client
+      .from("daily_metrics")
+      .insert({ user_id: a.id, day: "2026-11-08", water_ml: 1 });
+    check("one row per person per day", Boolean(dup.error), dup.error?.code);
+
+    const badWater = await a.client
+      .from("daily_metrics")
+      .insert({ user_id: a.id, day: "2026-11-10", water_ml: -5 });
+    check("negative water is rejected", Boolean(badWater.error), badWater.error?.code);
+
+    const anonMetrics = await createClient(url, anonKey, clientOptions)
+      .from("daily_metrics")
+      .select("id");
+    check(
+      "logged-out visitors cannot read daily metrics",
+      Boolean(anonMetrics.error) || anonMetrics.data.length === 0,
+    );
+  }
+
   // Logged-out visitors get nothing.
   const anon = createClient(url, anonKey, clientOptions);
   const anonFood = await anon.from("food_logs").select("id");
