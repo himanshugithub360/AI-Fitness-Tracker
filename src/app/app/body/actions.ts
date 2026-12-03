@@ -77,6 +77,39 @@ export async function changeWater(formData: FormData): Promise<void> {
   refresh();
 }
 
+export type AddWaterResult = { ok: true; totalMl: number } | { ok: false; error: string };
+
+/** Adds an amount of water to today, for example from a coach suggestion. */
+export async function addWaterMl(ml: unknown): Promise<AddWaterResult> {
+  const user = await requireUser();
+  const parsed = z.number().int().min(50).max(3000).safeParse(ml);
+  if (!parsed.success) return { ok: false, error: "Pick an amount between 50 and 3000 ml." };
+
+  const { supabase, today } = await context(user.id);
+  const { data: existing, error: readError } = await supabase
+    .from("daily_metrics")
+    .select("water_ml")
+    .eq("day", today)
+    .maybeSingle();
+  if (readError) {
+    if (isMissingTable(readError)) return { ok: false, error: SETUP_MESSAGE };
+    console.error("[body] water read failed:", readError.message);
+    return { ok: false, error: "Could not add the water. Try again." };
+  }
+
+  const totalMl = Math.min(20000, (Number(existing?.water_ml) || 0) + parsed.data);
+  const { error } = await supabase
+    .from("daily_metrics")
+    .upsert({ user_id: user.id, day: today, water_ml: totalMl }, { onConflict: "user_id,day" });
+  if (error) {
+    console.error("[body] water save failed:", error.message);
+    return { ok: false, error: "Could not add the water. Try again." };
+  }
+
+  refresh();
+  return { ok: true, totalMl };
+}
+
 /** Logs today's weight, and keeps the profile weight current for the calorie plan. */
 export async function logWeight(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser();

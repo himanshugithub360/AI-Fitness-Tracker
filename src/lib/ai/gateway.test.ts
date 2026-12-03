@@ -303,3 +303,120 @@ describe("gateway.probe", () => {
     expect(result.error).toContain("401 bad key");
   });
 });
+
+type StreamPart = Record<string, unknown>;
+
+const usageParts = {
+  inputTokens: { total: 20, noCache: 20, cacheRead: undefined, cacheWrite: undefined },
+  outputTokens: { total: 8, text: 8, reasoning: undefined },
+};
+
+function streaming(parts: StreamPart[]) {
+  return new MockLanguageModelV4({
+    doStream: async () => ({
+      stream: new ReadableStream({
+        start(controller) {
+          for (const part of [{ type: "stream-start", warnings: [] }, ...parts]) {
+            controller.enqueue(part as never);
+          }
+          controller.close();
+        },
+      }),
+    }),
+  });
+}
+
+const finish = {
+  type: "finish",
+  finishReason: { unified: "stop", raw: undefined },
+  usage: usageParts,
+};
+
+async function collect<T>(events: AsyncGenerator<T>) {
+  const out: T[] = [];
+  for await (const event of events) out.push(event);
+  return out;
+}
+
+describe("gateway.streamChat", () => {
+  it("streams text and tool calls, then logs the call", async () => {
+    const { store, rows } = fakeStore();
+    const gateway = createGateway({
+      routes,
+      usage: store,
+      resolveModel: resolverFor({
+        "model-a": streaming([
+          { type: "text-start", id: "t" },
+          { type: "text-delta", id: "t", delta: "Nice " },
+          { type: "text-delta", id: "t", delta: "work." },
+          { type: "text-end", id: "t" },
+          { type: "tool-call", toolCallId: "c1", toolName: "log_water", input: '{"ml":500}' },
+          finish,
+        ]),
+        "model-b": reply("unused"),
+      }),
+    });
+
+    const events = await collect(
+      gateway.streamChat({
+        ...baseOptions,
+        tools: { log_water: { inputSchema: z.object({ ml: z.number() }) } },
+      }),
+    );
+
+    expect(events.filter((e) => e.type === "text").map((e) => e.text)).toEqual(["Nice ", "work."]);
+    expect(events).toContainEqual({ type: "tool-call", name: "log_water", input: { ml: 500 } });
+    expect(events.at(-1)).toMatchObject({ type: "done", provider: "mistral", model: "model-a" });
+    expect(rows).toEqual([
+      expect.objectContaining({ success: true, task: "chat", inputTokens: 20, outputTokens: 8 }),
+    ]);
+  });
+
+  it("falls back when the first model fails before saying anything", async () => {
+    const { store, rows } = fakeStore();
+    const gateway = createGateway({
+      routes,
+      usage: store,
+      resolveModel: resolverFor({
+        "model-a": new Error("model a is down"),
+        "model-b": streaming([
+          { type: "text-start", id: "t" },
+          { type: "text-delta", id: "t", delta: "From b" },
+          { type: "text-end", id: "t" },
+          finish,
+        ]),
+      }),
+    });
+
+    const events = await collect(gateway.streamChat(baseOptions));
+
+    expect(events[0]).toEqual({ type: "text", text: "From b" });
+    expect(events.at(-1)).toMatchObject({ type: "done", provider: "gemini" });
+    expect(rows.map((row) => row.success)).toEqual([false, true]);
+  });
+
+  it("checks the chat limit before streaming", async () => {
+    const { store } = fakeStore(5);
+    const gateway = createGateway({
+      routes,
+      usage: store,
+      taskLimits: { chat: 5 },
+      resolveModel: resolverFor({ "model-a": reply("unused"), "model-b": reply("unused") }),
+    });
+
+    await expect(collect(gateway.streamChat(baseOptions))).rejects.toBeInstanceOf(AiRateLimitError);
+  });
+
+  it("gives up with every attempt listed when all models fail", async () => {
+    const { store } = fakeStore();
+    const gateway = createGateway({
+      routes,
+      usage: store,
+      resolveModel: resolverFor({ "model-a": new Error("a down"), "model-b": new Error("b down") }),
+    });
+
+    await expect(collect(gateway.streamChat(baseOptions))).rejects.toBeInstanceOf(
+      AiUnavailableError,
+    );
+  });
+});

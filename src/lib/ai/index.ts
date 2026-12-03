@@ -6,7 +6,7 @@ import { createSupabaseUsageStore } from "./usage-store";
 export { AiRateLimitError, AiUnavailableError, MissingKeyError } from "./errors";
 export { MODELS, TASK_ROUTES } from "./models";
 export type { AiResult, AiTask, ModelRef, ProviderId } from "./types";
-export type { AiCallOptions, Gateway, ProbeResult } from "./gateway";
+export type { AiCallOptions, ChatStreamEvent, Gateway, ProbeResult } from "./gateway";
 
 let instance: Gateway | undefined;
 
@@ -23,6 +23,7 @@ export function getGateway(): Gateway {
     taskLimits: {
       "food-vision": Number(process.env.AI_DAILY_PHOTO_LIMIT) || 20,
       "food-text": Number(process.env.AI_DAILY_VOICE_LIMIT) || 50,
+      chat: Number(process.env.AI_DAILY_COACH_LIMIT) || 50,
     },
   });
   return instance;
