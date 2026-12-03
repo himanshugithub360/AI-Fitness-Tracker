@@ -22,6 +22,7 @@ export function getGateway(): Gateway {
     dailyLimit: Number(process.env.AI_DAILY_LIMIT) || 100,
     taskLimits: {
       "food-vision": Number(process.env.AI_DAILY_PHOTO_LIMIT) || 20,
+      "food-text": Number(process.env.AI_DAILY_VOICE_LIMIT) || 50,
     },
   });
   return instance;

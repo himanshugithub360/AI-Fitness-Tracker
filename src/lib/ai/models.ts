@@ -61,6 +61,8 @@ export const TASK_ROUTES: Record<AiTask, ModelRef[]> = {
   "food-vision": [MODELS.geminiPro, MODELS.mistralMedium],
   // Second opinion on calories and macros from the first reading.
   "food-verify": [MODELS.mistralMedium, MODELS.geminiFlash],
+  // Turning a spoken or typed log ("2 roti and dal, walked 30 min") into entries.
+  "food-text": [MODELS.mistralLarge, MODELS.geminiFlash],
   // Long-context weekly report over a month of logs.
   "insight-report": [MODELS.geminiPro, MODELS.mistralLarge],
   // Cheap, fast jobs: labels, tips, short rewrites.

@@ -186,6 +186,7 @@ function gatewayWith(models: Record<string, MockLanguageModelV4>, photosUsed = 0
       plan: route,
       quick: route,
       "insight-report": route,
+      "food-text": route,
       "food-vision": [VISION],
       "food-verify": [VERIFY],
     },

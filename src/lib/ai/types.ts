@@ -6,7 +6,8 @@ export type ModelRef = {
 };
 
 /** What the app is asking the AI to do. Each task has its own model route. */
-export type AiTask = "chat" | "plan" | "food-vision" | "food-verify" | "insight-report" | "quick";
+export type AiTask =
+  "chat" | "plan" | "food-vision" | "food-verify" | "food-text" | "insight-report" | "quick";
 
 export type Attempt = ModelRef & {
   ok: boolean;

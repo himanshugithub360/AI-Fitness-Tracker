@@ -9,7 +9,15 @@ import type { AiTask, ModelRef, UsageRow, UsageStore } from "./types";
 const A: ModelRef = { provider: "mistral", model: "model-a" };
 const B: ModelRef = { provider: "gemini", model: "model-b" };
 
-const tasks: AiTask[] = ["chat", "plan", "food-vision", "food-verify", "insight-report", "quick"];
+const tasks: AiTask[] = [
+  "chat",
+  "plan",
+  "food-vision",
+  "food-verify",
+  "food-text",
+  "insight-report",
+  "quick",
+];
 const routes = Object.fromEntries(tasks.map((t) => [t, [A, B]])) as Record<AiTask, ModelRef[]>;
 
 function reply(text: string, input = 10, output = 5) {

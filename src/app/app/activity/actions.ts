@@ -5,7 +5,12 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import type { FormState } from "@/lib/auth/form-state";
 import { activityLoggedAt } from "@/lib/activity/catalog";
-import { activityDeleteSchema, activitySchema, activityUpdateSchema } from "@/lib/activity/schema";
+import {
+  activityDeleteSchema,
+  activityItemsSchema,
+  activitySchema,
+  activityUpdateSchema,
+} from "@/lib/activity/schema";
 import { safeTimezone } from "@/lib/dates/tz";
 import { createClient } from "@/lib/supabase/server";
 
@@ -54,6 +59,46 @@ export async function addActivity(_prev: FormState, formData: FormData): Promise
 
   refresh();
   return { message: "saved" };
+}
+
+export type SaveActivitiesResult = { ok: true; count: number } | { ok: false; error: string };
+
+/** Saves several reviewed activities at once, from voice or the coach. */
+export async function addActivityItems(input: unknown): Promise<SaveActivitiesResult> {
+  const user = await requireUser();
+
+  const parsed = activityItemsSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the activities." };
+  }
+  const d = parsed.data;
+
+  const supabase = await createClient();
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("timezone")
+    .eq("id", user.id)
+    .maybeSingle();
+  const loggedAt = activityLoggedAt(d.day, safeTimezone(profile?.timezone)).toISOString();
+
+  const { error } = await supabase.from("activity_logs").insert(
+    d.items.map((item) => ({
+      user_id: user.id,
+      logged_at: loggedAt,
+      name: item.name,
+      duration_min: item.minutes,
+      calories_burned: round1(item.calories),
+      source: d.source,
+    })),
+  );
+  if (error) {
+    console.error("[activity] add items failed:", error.message);
+    return { ok: false, error: "We could not save those. Please try again." };
+  }
+
+  refresh();
+  revalidatePath("/app/food");
+  return { ok: true, count: d.items.length };
 }
 
 export async function updateActivity(_prev: FormState, formData: FormData): Promise<FormState> {

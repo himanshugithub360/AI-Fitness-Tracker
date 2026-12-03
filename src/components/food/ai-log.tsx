@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Camera, CircleCheck, ShieldCheck, Sparkles, X } from "lucide-react";
+import { Camera, CircleCheck, Mic, ShieldCheck, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   toReviewItems,
@@ -11,38 +11,80 @@ import {
 } from "@/lib/food-review/review";
 import { MEAL_LABELS, mealForHour, type MealType } from "@/lib/food/meals";
 import { cn } from "@/lib/utils";
+import type { VoiceActivity } from "@/lib/voice/parse";
+import { ActivityReview } from "./activity-review";
 import { FoodReview } from "./food-review";
 import { PhotoCapture } from "./photo-capture";
+import { VoiceCapture } from "./voice-capture";
 
-type Mode = "photo";
+type Mode = "photo" | "voice";
 
 const MODES: { mode: Mode; label: string; icon: typeof Camera }[] = [
   { mode: "photo", label: "Photo", icon: Camera },
+  { mode: "voice", label: "Voice", icon: Mic },
 ];
 
-type Review = { items: ReviewItem[]; source: ReviewSource; info: string; id: number };
+type Review = {
+  id: number;
+  source: ReviewSource;
+  info: string;
+  foods: ReviewItem[];
+  activities: VoiceActivity[];
+  meal: MealType;
+  foodsDone: boolean;
+  activitiesDone: boolean;
+};
 
 /**
- * AI logging on the Food page: capture a meal (photo for now), check the suggestions,
- * and save them to the log.
+ * AI logging on the Food page: capture a meal by photo or voice, check every suggestion,
+ * and save it to the log. Nothing is saved without a tap.
  */
 export function AiLog({ day, today }: { day: string; today: string }) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>("photo");
   const [review, setReview] = useState<Review | null>(null);
-  const [defaultMeal, setDefaultMeal] = useState<MealType>("lunch");
-  const [saved, setSaved] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string[]>([]);
 
-  function startReview(source: ReviewSource, suggestions: Suggestion[], info: string) {
+  function start(
+    source: ReviewSource,
+    foods: Suggestion[],
+    info: string,
+    activities: VoiceActivity[] = [],
+    meal: MealType | null = null,
+  ) {
     const id = Date.now();
-    setDefaultMeal(day === today ? mealForHour(new Date().getHours()) : "lunch");
-    setReview({ items: toReviewItems(suggestions, `${source}-${id}`), source, info, id });
-    setSaved(null);
+    const guess = day === today ? mealForHour(new Date().getHours()) : "lunch";
+    setReview({
+      id,
+      source,
+      info,
+      foods: toReviewItems(foods, `${source}-${id}`),
+      activities,
+      meal: meal ?? guess,
+      foodsDone: foods.length === 0,
+      activitiesDone: activities.length === 0,
+    });
+    setSaved([]);
+  }
+
+  /** Marks one part of the review as saved, and closes the review when nothing is left. */
+  function finish(part: "foodsDone" | "activitiesDone", message: string) {
+    setSaved((current) => [...current, message]);
+    setReview((current) => {
+      if (!current) return null;
+      const next = { ...current, [part]: true };
+      return next.foodsDone && next.activitiesDone ? null : next;
+    });
+  }
+
+  function openWith(value: Mode) {
+    setMode(value);
+    setOpen(true);
   }
 
   function close() {
     setReview(null);
-    setSaved(null);
+    setSaved([]);
     setOpen(false);
   }
 
@@ -52,15 +94,20 @@ export function AiLog({ day, today }: { day: string; today: string }) {
         <div className="aurora pointer-events-none absolute inset-0 opacity-40" aria-hidden />
         <div className="relative flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-col gap-1">
-            <span className="eyebrow">AI food snap</span>
-            <p className="text-xl font-bold">Take a photo, we count the calories.</p>
+            <span className="eyebrow">Log with AI</span>
+            <p className="text-xl font-bold">Snap your plate or just say what you ate.</p>
             <p className="text-muted-foreground text-sm">
-              Every dish on the plate, with portions and macros. You check before it saves.
+              Every dish with portions and macros. You check before it saves.
             </p>
           </div>
-          <Button onClick={() => setOpen(true)}>
-            <Camera /> Snap a meal
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => openWith("photo")}>
+              <Camera /> Snap a meal
+            </Button>
+            <Button variant="outline" onClick={() => openWith("voice")}>
+              <Mic /> Say it
+            </Button>
+          </div>
         </div>
       </section>
     );
@@ -83,26 +130,55 @@ export function AiLog({ day, today }: { day: string; today: string }) {
         </Button>
       </div>
 
-      {saved && (
-        <p role="status" className="text-ok flex items-center gap-2 text-sm font-semibold">
-          <CircleCheck className="size-4" aria-hidden /> {saved}
-        </p>
+      {saved.length > 0 && (
+        <div role="status" className="flex flex-col gap-1">
+          {saved.map((message) => (
+            <p key={message} className="text-ok flex items-center gap-2 text-sm font-semibold">
+              <CircleCheck className="size-4" aria-hidden /> {message}
+            </p>
+          ))}
+        </div>
       )}
 
       {review ? (
         <>
-          <FoodReview
-            key={review.id}
-            initialItems={review.items}
-            day={day}
-            defaultMeal={defaultMeal}
-            source={review.source}
-            onCancel={() => setReview(null)}
-            onSaved={(count, meal) => {
-              setReview(null);
-              setSaved(`Added ${count} ${count === 1 ? "item" : "items"} to ${MEAL_LABELS[meal]}.`);
-            }}
-          />
+          {!review.foodsDone && (
+            <FoodReview
+              key={review.id}
+              initialItems={review.foods}
+              day={day}
+              defaultMeal={review.meal}
+              source={review.source}
+              onCancel={() => setReview(null)}
+              onSaved={(count, meal) =>
+                finish(
+                  "foodsDone",
+                  `Added ${count} ${count === 1 ? "food" : "foods"} to ${MEAL_LABELS[meal]}.`,
+                )
+              }
+            />
+          )}
+          {!review.activitiesDone && (
+            <ActivityReview
+              key={`a-${review.id}`}
+              initial={review.activities}
+              day={day}
+              source={review.source === "coach" ? "coach" : "voice"}
+              onSaved={(count) =>
+                finish(
+                  "activitiesDone",
+                  `Added ${count} ${count === 1 ? "activity" : "activities"} to your day.`,
+                )
+              }
+            />
+          )}
+          {review.foodsDone && (
+            <div className="flex justify-end">
+              <Button variant="ghost" onClick={() => setReview(null)}>
+                Skip the rest
+              </Button>
+            </div>
+          )}
           {review.info && (
             <p className="text-muted-foreground flex items-start gap-1.5 text-xs">
               <ShieldCheck className="mt-px size-3.5 shrink-0" aria-hidden />
@@ -112,29 +188,34 @@ export function AiLog({ day, today }: { day: string; today: string }) {
         </>
       ) : (
         <>
-          {MODES.length > 1 && (
-            <div role="tablist" aria-label="How to log" className="grid grid-flow-col gap-1.5">
-              {MODES.map(({ mode: value, label, icon: Icon }) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === value}
-                  onClick={() => setMode(value)}
-                  className={cn(
-                    "focus-visible:ring-ring/50 flex h-10 items-center justify-center gap-2 rounded-xl border text-sm font-semibold transition-colors outline-none focus-visible:ring-3",
-                    mode === value
-                      ? "border-primary bg-primary/10 text-foreground"
-                      : "border-border text-muted-foreground hover:border-ring/50 hover:text-foreground bg-white/[.03]",
-                  )}
-                >
-                  <Icon className="size-4" aria-hidden /> {label}
-                </button>
-              ))}
-            </div>
-          )}
+          <div role="tablist" aria-label="How to log" className="grid grid-flow-col gap-1.5">
+            {MODES.map(({ mode: value, label, icon: Icon }) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={mode === value}
+                onClick={() => setMode(value)}
+                className={cn(
+                  "focus-visible:ring-ring/50 flex h-10 items-center justify-center gap-2 rounded-xl border text-sm font-semibold transition-colors outline-none focus-visible:ring-3",
+                  mode === value
+                    ? "border-primary bg-primary/10 text-foreground"
+                    : "border-border text-muted-foreground hover:border-ring/50 hover:text-foreground bg-white/[.03]",
+                )}
+              >
+                <Icon className="size-4" aria-hidden /> {label}
+              </button>
+            ))}
+          </div>
           {mode === "photo" && (
-            <PhotoCapture onResult={(items, info) => startReview("photo", items, info)} />
+            <PhotoCapture onResult={(items, info) => start("photo", items, info)} />
+          )}
+          {mode === "voice" && (
+            <VoiceCapture
+              onResult={(result, info) =>
+                start("voice", result.foods, info, result.activities, result.meal)
+              }
+            />
           )}
         </>
       )}
