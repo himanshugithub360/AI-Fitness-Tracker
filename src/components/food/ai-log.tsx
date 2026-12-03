@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Camera, CircleCheck, Mic, ShieldCheck, Sparkles, X } from "lucide-react";
+import { Camera, CircleCheck, Mic, ScanBarcode, ShieldCheck, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   toReviewItems,
@@ -13,15 +13,17 @@ import { MEAL_LABELS, mealForHour, type MealType } from "@/lib/food/meals";
 import { cn } from "@/lib/utils";
 import type { VoiceActivity } from "@/lib/voice/parse";
 import { ActivityReview } from "./activity-review";
+import { BarcodeCapture } from "./barcode-capture";
 import { FoodReview } from "./food-review";
 import { PhotoCapture } from "./photo-capture";
 import { VoiceCapture } from "./voice-capture";
 
-type Mode = "photo" | "voice";
+type Mode = "photo" | "voice" | "barcode";
 
 const MODES: { mode: Mode; label: string; icon: typeof Camera }[] = [
   { mode: "photo", label: "Photo", icon: Camera },
   { mode: "voice", label: "Voice", icon: Mic },
+  { mode: "barcode", label: "Barcode", icon: ScanBarcode },
 ];
 
 type Review = {
@@ -95,7 +97,7 @@ export function AiLog({ day, today }: { day: string; today: string }) {
         <div className="relative flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-col gap-1">
             <span className="eyebrow">Log with AI</span>
-            <p className="text-xl font-bold">Snap your plate or just say what you ate.</p>
+            <p className="text-xl font-bold">Snap your plate, say what you ate, or scan it.</p>
             <p className="text-muted-foreground text-sm">
               Every dish with portions and macros. You check before it saves.
             </p>
@@ -106,6 +108,9 @@ export function AiLog({ day, today }: { day: string; today: string }) {
             </Button>
             <Button variant="outline" onClick={() => openWith("voice")}>
               <Mic /> Say it
+            </Button>
+            <Button variant="outline" onClick={() => openWith("barcode")}>
+              <ScanBarcode /> Scan
             </Button>
           </div>
         </div>
@@ -209,6 +214,12 @@ export function AiLog({ day, today }: { day: string; today: string }) {
           </div>
           {mode === "photo" && (
             <PhotoCapture onResult={(items, info) => start("photo", items, info)} />
+          )}
+          {mode === "barcode" && (
+            <BarcodeCapture
+              onResult={(suggestion, info) => start("barcode", [suggestion], info)}
+              onWantPhoto={() => setMode("photo")}
+            />
           )}
           {mode === "voice" && (
             <VoiceCapture
