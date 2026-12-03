@@ -12,7 +12,8 @@
     "format:check": "prettier --check .",
     "test:rls": "node --env-file=.env.local scripts/test-rls.mjs",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:ai": "node --env-file=.env.local node_modules/vitest/vitest.mjs run --config vitest.live.config.mts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.114",
