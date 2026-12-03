@@ -3,8 +3,10 @@
 An AI fitness tracker: snap a meal and get calories and macros, log by voice, and get coached on your
 form. AI runs on Mistral and Google Gemini through one shared server-side gateway.
 
-**Status:** Stage 1 (foundation). Sign-in, the database schema, the AI gateway and automated checks
-are in place. Tracking features start in Stage 2.
+**Status:** Stage 2 (core tracking). Sign-in, the AI gateway and automated checks (Stage 1) are
+joined by onboarding with calorie and macro targets, a food log, an activity log, a dashboard
+(calorie ring, macros, weekly chart, streak), water, weight, sleep and mood logs, profile settings,
+data export (JSON and CSV) and account deletion.
 
 ## Stack
 
@@ -28,6 +30,8 @@ Open http://localhost:3000.
 
 1. Run `supabase/migrations/20261108000000_init.sql` in the Supabase SQL Editor, then
    `supabase/migrations/20261108000100_grants.sql` (newer projects need the explicit grants).
+   Then run `supabase/migrations/20261108000200_daily_metrics.sql` (Stage 2: water, weight, sleep and
+   mood). Until it is run, the Body page shows a setup notice and everything else keeps working.
 2. Run `npm run test:rls` to prove users cannot see each other's data.
 3. For Google sign-in, enable the Google provider in Supabase (Authentication, Providers) and add
    `http://localhost:3000/auth/callback` and your deployed URL to the redirect allow list.

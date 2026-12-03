@@ -9,7 +9,7 @@ export type DayTargets = {
   fatG: number | null;
 };
 
-function MacroBar({
+export function MacroBar({
   label,
   value,
   target,

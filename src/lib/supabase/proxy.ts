@@ -58,7 +58,10 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (signedIn && GUEST_ONLY_PATHS.includes(pathname)) {
-    return redirectWithCookies("/app");
+    // The token alone can outlive the account (a deleted or revoked user). Ask the server,
+    // so such a visitor sees the login page instead of bouncing between /login and /app.
+    const { data: userData } = await supabase.auth.getUser();
+    if (userData.user) return redirectWithCookies("/app");
   }
 
   return response;

@@ -42,6 +42,9 @@ export function LoginForm() {
 
   return (
     <div className="flex flex-col gap-5">
+      {searchParams.get("deleted") === "1" && (
+        <FormMessage state={{ message: "Your account and all its data have been deleted." }} />
+      )}
       {urlError && <FormMessage state={{ error: urlError }} />}
 
       <GoogleButton next={next} />
