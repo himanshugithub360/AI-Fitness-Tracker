@@ -9,10 +9,10 @@ const dots = posterDots(1300);
  */
 export function Poster() {
   return (
-    <div className="absolute inset-0 flex items-center justify-center lg:justify-end lg:pr-[8vw]">
+    <div className="absolute inset-0 flex items-center justify-center lg:justify-end lg:pr-[14vw]">
       <svg
         viewBox="0 0 220 360"
-        className="h-[78vh] max-h-[760px] w-auto opacity-40 lg:opacity-100"
+        className="h-[70vh] max-h-[700px] w-auto opacity-40 lg:opacity-100"
         role="presentation"
       >
         <defs>

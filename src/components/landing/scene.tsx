@@ -49,7 +49,7 @@ void main() {
   vec3 ember = vec3(1.0, 0.42, 0.24);
   vec3 gold = vec3(1.0, 0.78, 0.34);
   vec3 base = mix(ice, vec3(0.9, 0.94, 1.0), smoothstep(0.35, 0.95, aSeed));
-  base = mix(base, ember, step(0.92, aSeed));
+  base = mix(base, ember, step(0.96, aSeed));
 
   int part = int(aPart + 0.5);
   float load = uLoad[part];
@@ -144,7 +144,7 @@ function Particles({ count, onReady }: { count: number; onReady: () => void }) {
 
     const wide = width >= 1024;
     u.uOpacity.value = story.fade * (wide ? 1 : 0.42);
-    u.uSize.value = wide ? 36 : 28;
+    u.uSize.value = wide ? 30 : 26;
 
     if (group.current) {
       group.current.position.x = wide ? 1.75 : 0;

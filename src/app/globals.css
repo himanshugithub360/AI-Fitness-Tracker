@@ -171,7 +171,73 @@
   color: var(--ice);
 }
 
+/* Landing page: the hero's rolling word. Five steps, the last repeats the first. */
+@keyframes word-roll {
+  0%,
+  18% {
+    transform: translateY(0);
+  }
+  25%,
+  43% {
+    transform: translateY(-20%);
+  }
+  50%,
+  68% {
+    transform: translateY(-40%);
+  }
+  75%,
+  93% {
+    transform: translateY(-60%);
+  }
+  100% {
+    transform: translateY(-80%);
+  }
+}
+
+.word-roll-track {
+  animation: word-roll 10s cubic-bezier(0.7, 0, 0.2, 1) infinite;
+}
+
+/* Landing page: example cards drift gently beside the figure. */
+@keyframes callout-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+.callout-float {
+  animation: callout-float 6.6s ease-in-out infinite;
+}
+
+/* Landing page: content rises in as it scrolls into view, where the browser supports it. */
+@supports (animation-timeline: view()) {
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(28px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  .reveal {
+    animation: rise-in linear both;
+    animation-timeline: view();
+    animation-range: entry 5% entry 45%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .reveal {
+    animation: none;
+  }
+
   *,
   *::before,
   *::after {
