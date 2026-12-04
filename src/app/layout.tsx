@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Instrument_Sans, JetBrains_Mono } from "next/font/google";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const displayFace = Bricolage_Grotesque({
@@ -18,6 +19,7 @@ const codeFace = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "APEX",
   description: "AI fitness tracker: snap meals, log by voice, and get coached on your form.",
 };
