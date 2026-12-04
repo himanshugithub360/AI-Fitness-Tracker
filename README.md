@@ -3,7 +3,7 @@
 An AI fitness tracker: snap a meal and get calories and macros, log by voice, and get coached on your
 form. AI runs on Mistral and Google Gemini through one shared server-side gateway.
 
-**Status:** Stage 3 (AI layer). On top of sign-in, the AI gateway and checks (Stage 1) and core
+**Status:** Stage 4 (landing page) on top of Stage 3 (AI layer). On top of sign-in, the AI gateway and checks (Stage 1) and core
 tracking (Stage 2: targets, food and activity logs, dashboard, water, weight, sleep and mood,
 export and account deletion), APEX now has:
 
@@ -17,6 +17,13 @@ export and account deletion), APEX now has:
   remembers lasting facts, which you can see and delete.
 
 Every AI suggestion opens a review screen first; nothing is saved without a tap.
+
+**Landing page (Stage 4):** the home page is a scroll story around a 3D particle athlete
+(three.js and React Three Fiber, generated in code, no model files). As you scroll it morphs into
+a plate, sound bars, chat bubbles, a heat-mapped body and a squat skeleton, one per feature. A
+flat poster drawn on the server shows first and stays for people who prefer reduced motion or whose
+device cannot run WebGL. It also shows the real dashboard pieces filled with example data, privacy notes, an
+FAQ, a generated share image, `sitemap.xml` and `robots.txt`.
 
 ## Stack
 
@@ -66,8 +73,9 @@ Open http://localhost:3000.
 
 ```
 src/app/            routes: (auth) pages, /app, /app/coach, /api/coach, /dev/ai, /style-guide
-src/components/     ui/ (shadcn, APEX-styled), auth/, food/ (AI logging), coach/
-src/lib/            food-snap/ photos, voice/ spoken logs, barcode/ products, coach/ chat logic
+src/components/     ui/ (shadcn, APEX-styled), auth/, food/ (AI logging), coach/, landing/ (home page)
+src/lib/            food-snap/ photos, voice/ spoken logs, barcode/ products, coach/ chat logic,
+                    landing/ particle shapes and scroll story
 src/lib/auth/       sign-in helpers, validation, current-user lookup
 src/lib/ai/         the AI gateway: routing, fallback, daily limits, usage log
 src/lib/supabase/   server, admin and proxy clients
